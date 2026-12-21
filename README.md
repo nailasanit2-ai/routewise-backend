@@ -40,29 +40,30 @@ This repository is the **backend** (Node.js, Express, PostgreSQL). The frontend 
 ## Feature Checklist
 
 **1. Commuter Accounts & Saved Routes**
--  User registration and login (passwords hashed, JWT sessions)
--  Profile with home area and work/campus area
--  Edit profile details
--  Save and remove favourite routes, and view saved routes
+- ✅ User registration and login (passwords hashed, JWT sessions)
+- ✅ Profile with home area and work/campus area
+- ✅ Edit profile details
+- ✅ Save and remove favourite routes, and view saved routes
 
 **2. Route & Fare Directory**
--  Browse route entries
--  Contribute routes (origin, destination, mode, fare, travel time, peak-hour note)
--  Search and filter by origin, destination, transit mode and fare range
+- ✅ Browse route entries
+- ✅ Contribute routes (origin, destination, mode, fare, travel time, peak-hour note)
+- ✅ Search and filter by origin, destination, transit mode and fare range
 
 **3. Live Delay Reports & Commuter Education**
--  Logged-in users post traffic, queue or delay updates on a route
--  View recent status updates for a route
--  Commuter Safety & Etiquette Guide
-- Filter guides by category and search text
-- Bookmark guides and view bookmarked guides
+- ✅ Logged-in users post traffic, queue or delay updates on a route
+- ✅ View recent status updates for a route
+- ✅ Commuter Safety & Etiquette Guide
+- ✅ Filter guides by category and search text
+- ✅ Bookmark guides and view bookmarked guides
 
 **4. Admin Route Verification & Analytics**
--  Admin-only access, enforced on the server
--  Approve, edit and remove route entries
--  Flag, unflag and delete inaccurate delay reports
--  Add, edit and delete safety guide entries
--  Summary statistics: total routes, delay updates logged, active commuters
+- ✅ Admin-only access, enforced on the server
+- ✅ Approve, edit and remove route entries
+- ✅ Flag, unflag and delete inaccurate delay reports
+- ✅ Add, edit and delete safety guide entries
+- ✅ Summary statistics: total routes, delay updates logged, active commuters
+
 
 ## API Overview
 
