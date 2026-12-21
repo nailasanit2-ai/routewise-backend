@@ -17,7 +17,6 @@ app.get('/', (req, res) => {
 });
 
 
-// ---------- REGISTER ----------
 app.post('/api/auth/register', async (req, res) => {
     const { name, email, password, homeArea, workOrCampusArea } = req.body;
 
@@ -51,8 +50,6 @@ app.post('/api/auth/register', async (req, res) => {
     }
 });
 
-
-// ---------- LOGIN ----------
 app.post('/api/auth/login', async (req, res) => {
     const { email, password } = req.body;
 
@@ -90,8 +87,6 @@ app.post('/api/auth/login', async (req, res) => {
     }
 });
 
-
-// ---------- VIEW MY PROFILE ----------
 app.get('/api/users/me', auth, async (req, res) => {
     try {
         const result = await pool.query(
@@ -111,8 +106,6 @@ app.get('/api/users/me', auth, async (req, res) => {
     }
 });
 
-
-// ---------- EDIT MY PROFILE ----------
 app.put('/api/users/me', auth, async (req, res) => {
     const { name, homeArea, workOrCampusArea } = req.body;
 
@@ -137,6 +130,97 @@ app.put('/api/users/me', auth, async (req, res) => {
 });
 
 
+const MODES = ['Tro-tro', 'Shared Taxi', 'Bus'];
+
+app.get('/api/routes', async (req, res) => {
+    const { origin, destination, mode, minFare, maxFare } = req.query;
+
+    let sql = `SELECT * FROM routes WHERE status = 'approved'`;
+    const params = [];
+
+    if (origin) {
+        params.push(`%${origin}%`);
+        sql += ` AND origin ILIKE $${params.length}`;
+    }
+    if (destination) {
+        params.push(`%${destination}%`);
+        sql += ` AND destination ILIKE $${params.length}`;
+    }
+    if (mode) {
+        params.push(mode);
+        sql += ` AND mode = $${params.length}`;
+    }
+    if (minFare) {
+        params.push(minFare);
+        sql += ` AND fare >= $${params.length}`;
+    }
+    if (maxFare) {
+        params.push(maxFare);
+        sql += ` AND fare <= $${params.length}`;
+    }
+
+    sql += ' ORDER BY origin ASC';
+
+    try {
+        const result = await pool.query(sql, params);
+        res.status(200).json({ routes: result.rows });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.get('/api/routes/:id', async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT * FROM routes WHERE id = $1 AND status = 'approved'`,
+            [req.params.id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "Route not found!" });
+        }
+
+        res.status(200).json({ route: result.rows[0] });
+
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.post('/api/routes', auth, async (req, res) => {
+    const { origin, destination, mode, fare, travelTimeMins, peakNote } = req.body;
+
+    if (!origin || !destination || !mode || fare === undefined || !travelTimeMins) {
+        return res.status(400).json({ error: "Origin, destination, mode, fare and travel time are required!" });
+    }
+    if (!MODES.includes(mode)) {
+        return res.status(400).json({ error: "Mode must be Tro-tro, Shared Taxi or Bus" });
+    }
+    if (Number(fare) < 0 || Number(travelTimeMins) <= 0) {
+        return res.status(400).json({ error: "Fare and travel time must be valid numbers" });
+    }
+
+    const status = req.user.role === 'admin' ? 'approved' : 'pending';
+
+    try {
+        const result = await pool.query(
+            `INSERT INTO routes (origin, destination, mode, fare, travel_time_mins, peak_note, status, created_by)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+             RETURNING *`,
+            [origin, destination, mode, fare, travelTimeMins, peakNote || null, status, req.user.id]
+        );
+
+        res.status(201).json({
+            message: status === 'approved'
+                ? "Route added successfully!"
+                : "Route submitted! It will appear once an admin approves it.",
+            route: result.rows[0]
+        });
+
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);
 });
