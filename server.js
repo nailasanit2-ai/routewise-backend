@@ -221,6 +221,51 @@ app.post('/api/routes', auth, async (req, res) => {
         res.status(500).json({ error: error.message });
     }
 });
+
+app.get('/api/users/me/saved', auth, async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT r.* FROM saved_routes s
+             JOIN routes r ON r.id = s.route_id
+             WHERE s.user_id = $1 AND r.status = 'approved'
+             ORDER BY r.origin ASC`,
+            [req.user.id]
+        );
+        res.status(200).json({ routes: result.rows });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+
+app.post('/api/routes/:id/save', auth, async (req, res) => {
+    try {
+        await pool.query(
+            `INSERT INTO saved_routes (user_id, route_id) VALUES ($1, $2)
+             ON CONFLICT DO NOTHING`,
+            [req.user.id, req.params.id]
+        );
+        res.status(201).json({ message: "Route saved!" });
+    } catch (error) {
+        // 23503 = the route id does not exist
+        if (error.code === '23503') {
+            return res.status(404).json({ error: "Route not found!" });
+        }
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.delete('/api/routes/:id/save', auth, async (req, res) => {
+    try {
+        await pool.query(
+            'DELETE FROM saved_routes WHERE user_id = $1 AND route_id = $2',
+            [req.user.id, req.params.id]
+        );
+        res.status(200).json({ message: "Route removed from saved!" });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);
 });
