@@ -266,6 +266,56 @@ app.delete('/api/routes/:id/save', auth, async (req, res) => {
         res.status(500).json({ error: error.message });
     }
 });
+
+const DELAY_TYPES = ['Traffic', 'Queue', 'Delay'];
+
+
+app.get('/api/routes/:id/delays', async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT d.id, d.delay_type, d.note, d.created_at, u.name AS reported_by
+             FROM delay_reports d
+             LEFT JOIN users u ON u.id = d.user_id
+             WHERE d.route_id = $1 AND d.flagged = FALSE
+             ORDER BY d.created_at DESC
+             LIMIT 20`,
+            [req.params.id]
+        );
+        res.status(200).json({ delays: result.rows });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.post('/api/routes/:id/delays', auth, async (req, res) => {
+    const { delayType, note } = req.body;
+
+    if (!delayType || !DELAY_TYPES.includes(delayType)) {
+        return res.status(400).json({ error: "Delay type must be Traffic, Queue or Delay" });
+    }
+
+    try {
+        const route = await pool.query(
+            `SELECT id FROM routes WHERE id = $1 AND status = 'approved'`,
+            [req.params.id]
+        );
+        if (route.rows.length === 0) {
+            return res.status(404).json({ error: "Route not found!" });
+        }
+
+        const result = await pool.query(
+            `INSERT INTO delay_reports (route_id, user_id, delay_type, note)
+             VALUES ($1, $2, $3, $4)
+             RETURNING *`,
+            [req.params.id, req.user.id, delayType, note || null]
+        );
+
+        res.status(201).json({ message: "Delay update posted!", delay: result.rows[0] });
+
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);
 });
