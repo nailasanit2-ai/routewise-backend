@@ -478,6 +478,139 @@ app.delete('/api/admin/routes/:id', auth, isAdmin, async (req, res) => {
         res.status(500).json({ error: error.message });
     }
 });
+
+app.get('/api/admin/delays', auth, isAdmin, async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT d.*, r.origin, r.destination, u.name AS reported_by
+             FROM delay_reports d
+             JOIN routes r ON r.id = d.route_id
+             LEFT JOIN users u ON u.id = d.user_id
+             ORDER BY d.created_at DESC`
+        );
+        res.status(200).json({ delays: result.rows });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.patch('/api/admin/delays/:id/flag', auth, isAdmin, async (req, res) => {
+    try {
+        const result = await pool.query(
+            'UPDATE delay_reports SET flagged = NOT flagged WHERE id = $1 RETURNING *',
+            [req.params.id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "Delay report not found!" });
+        }
+
+        res.status(200).json({ message: "Flag updated!", delay: result.rows[0] });
+
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.delete('/api/admin/delays/:id', auth, isAdmin, async (req, res) => {
+    try {
+        const result = await pool.query(
+            'DELETE FROM delay_reports WHERE id = $1 RETURNING *',
+            [req.params.id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "Delay report not found!" });
+        }
+
+        res.status(200).json({ message: "Delay report deleted!" });
+
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.post('/api/admin/guides', auth, isAdmin, async (req, res) => {
+    const { title, category, content } = req.body;
+
+    if (!title || !category || !content) {
+        return res.status(400).json({ error: "Title, category and content are required!" });
+    }
+
+    try {
+        const result = await pool.query(
+            `INSERT INTO safety_guides (title, category, content, created_by)
+             VALUES ($1, $2, $3, $4)
+             RETURNING *`,
+            [title, category, content, req.user.id]
+        );
+        res.status(201).json({ message: "Guide created!", guide: result.rows[0] });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.put('/api/admin/guides/:id', auth, isAdmin, async (req, res) => {
+    const { title, category, content } = req.body;
+
+    if (!title || !category || !content) {
+        return res.status(400).json({ error: "Title, category and content are required!" });
+    }
+
+    try {
+        const result = await pool.query(
+            `UPDATE safety_guides
+             SET title = $1, category = $2, content = $3
+             WHERE id = $4
+             RETURNING *`,
+            [title, category, content, req.params.id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "Guide not found!" });
+        }
+
+        res.status(200).json({ message: "Guide updated!", guide: result.rows[0] });
+
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.delete('/api/admin/guides/:id', auth, isAdmin, async (req, res) => {
+    try {
+        const result = await pool.query(
+            'DELETE FROM safety_guides WHERE id = $1 RETURNING *',
+            [req.params.id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "Guide not found!" });
+        }
+
+        res.status(200).json({ message: "Guide deleted!" });
+
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.get('/api/admin/stats', auth, isAdmin, async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT
+                (SELECT COUNT(*) FROM routes WHERE status = 'approved')::int AS total_routes,
+                (SELECT COUNT(*) FROM routes WHERE status = 'pending')::int AS pending_routes,
+                (SELECT COUNT(*) FROM delay_reports)::int AS delay_updates_logged,
+                (SELECT COUNT(DISTINCT user_id) FROM delay_reports
+                    WHERE created_at > NOW() - INTERVAL '7 days')::int AS active_commuters,
+                (SELECT COUNT(*) FROM users)::int AS registered_users`
+        );
+        res.status(200).json({ stats: result.rows[0] });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);
 });
