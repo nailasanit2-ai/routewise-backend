@@ -4,7 +4,7 @@ const cors = require('cors');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const pool = require('./db');
-const { auth } = require('./auth');
+const { auth, isAdmin } = require('./auth');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -392,6 +392,88 @@ app.delete('/api/guides/:id/bookmark', auth, async (req, res) => {
             [req.user.id, req.params.id]
         );
         res.status(200).json({ message: "Bookmark removed!" });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.get('/api/admin/routes', auth, isAdmin, async (req, res) => {
+    const { status } = req.query;
+
+    try {
+        const result = status
+            ? await pool.query('SELECT * FROM routes WHERE status = $1 ORDER BY created_at DESC', [status])
+            : await pool.query('SELECT * FROM routes ORDER BY created_at DESC');
+
+        res.status(200).json({ routes: result.rows });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+
+app.put('/api/admin/routes/:id', auth, isAdmin, async (req, res) => {
+    const { origin, destination, mode, fare, travelTimeMins, peakNote } = req.body;
+
+    if (!origin || !destination || !mode || fare === undefined || !travelTimeMins) {
+        return res.status(400).json({ error: "All the fields are required!" });
+    }
+    if (!MODES.includes(mode)) {
+        return res.status(400).json({ error: "Mode must be Tro-tro, Shared Taxi or Bus" });
+    }
+
+    try {
+        const result = await pool.query(
+            `UPDATE routes
+             SET origin = $1, destination = $2, mode = $3, fare = $4,
+                 travel_time_mins = $5, peak_note = $6
+             WHERE id = $7
+             RETURNING *`,
+            [origin, destination, mode, fare, travelTimeMins, peakNote || null, req.params.id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "Route not found!" });
+        }
+
+        res.status(200).json({ message: "Route updated successfully!", route: result.rows[0] });
+
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.patch('/api/admin/routes/:id/approve', auth, isAdmin, async (req, res) => {
+    try {
+        const result = await pool.query(
+            `UPDATE routes SET status = 'approved' WHERE id = $1 RETURNING *`,
+            [req.params.id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "Route not found!" });
+        }
+
+        res.status(200).json({ message: "Route approved!", route: result.rows[0] });
+
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.delete('/api/admin/routes/:id', auth, isAdmin, async (req, res) => {
+    try {
+        const result = await pool.query(
+            'DELETE FROM routes WHERE id = $1 RETURNING *',
+            [req.params.id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "Route not found!" });
+        }
+
+        res.status(200).json({ message: "Route deleted successfully!", route: result.rows[0] });
+
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
