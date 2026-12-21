@@ -120,10 +120,10 @@ This repository is the **backend** (Node.js, Express, PostgreSQL). The frontend 
 
 | AI tool | Task | What I modified or verified myself |
 |---|---|---|
-| Claude | Planned the database tables and API endpoints from the project brief | CHECK AND EDIT THIS COLUMN |
-| Claude | Scaffolded the Express server, JWT middleware and the route, delay, guide and admin endpoints | CHECK AND EDIT THIS COLUMN |
-| Claude | Frontend pages, rewritten to match the structure of my own practice project | CHECK AND EDIT THIS COLUMN |
-| Claude | Deployment steps for Render and GitHub Pages | CHECK AND EDIT THIS COLUMN |
-| Claude | Explaining error messages while debugging | CHECK AND EDIT THIS COLUMN |
+| Claude | Planned the database tables and API endpoints from the project brief | I chose Question 3, checked the tables against the four requirement blocks, created them in pgAdmin, and confirmed all six existed with a query |
+| Claude | Scaffolded the Express server, JWT middleware and the route, delay, guide and admin endpoints | With the aid of Claude, tested each endpoint  in PowerShell: register, login, a wrong password, saving routes, and a normal user being blocked from admin routes with a 403 |
+| Claude | Frontend pages, rewritten to match the structure of my own practice project |  I gave Claude my practice code as the style to follow, created and saved each file, and tested every page in the browser |
+| Claude | Deployment steps for Render and GitHub Pages |  I created the services, added the environment variables, put my own Render address in common.js, and tested the live site  |
+| Claude | Explaining error messages while debugging | I fixed them myself: the wrong database name in .env, a missing auth.js import path, and the VPN blocking the connection  |
 
 **Personal reflection:** While connecting my backend to the Render database, node db.js failed with database "routewise_db" does not exist, because the end of the link in my .env had a different database name from the one Render created. I found the real name (routewise_db_malb) in my pgAdmin connection, corrected the end of the connection string, and re-ran node db.js until it printed "Database connection successful". When I deployed, I used Render's Internal Database URL for the web service and kept the External URL only in my local .env, so the two links no longer got mixed up
