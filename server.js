@@ -316,6 +316,86 @@ app.post('/api/routes/:id/delays', auth, async (req, res) => {
         res.status(500).json({ error: error.message });
     }
 });
+
+app.get('/api/guides', async (req, res) => {
+    const { category, q } = req.query;
+
+    let sql = 'SELECT * FROM safety_guides WHERE 1=1';
+    const params = [];
+
+    if (category) {
+        params.push(category);
+        sql += ` AND category = $${params.length}`;
+    }
+    if (q) {
+        params.push(`%${q}%`);
+        sql += ` AND (title ILIKE $${params.length} OR content ILIKE $${params.length})`;
+    }
+
+    sql += ' ORDER BY title ASC';
+
+    try {
+        const result = await pool.query(sql, params);
+        res.status(200).json({ guides: result.rows });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.get('/api/guides/categories', async (req, res) => {
+    try {
+        const result = await pool.query(
+            'SELECT DISTINCT category FROM safety_guides ORDER BY category ASC'
+        );
+        res.status(200).json({ categories: result.rows.map(row => row.category) });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.get('/api/users/me/bookmarks', auth, async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT g.* FROM bookmarked_guides b
+             JOIN safety_guides g ON g.id = b.guide_id
+             WHERE b.user_id = $1
+             ORDER BY g.title ASC`,
+            [req.user.id]
+        );
+        res.status(200).json({ guides: result.rows });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.post('/api/guides/:id/bookmark', auth, async (req, res) => {
+    try {
+        await pool.query(
+            `INSERT INTO bookmarked_guides (user_id, guide_id) VALUES ($1, $2)
+             ON CONFLICT DO NOTHING`,
+            [req.user.id, req.params.id]
+        );
+        res.status(201).json({ message: "Guide bookmarked!" });
+    } catch (error) {
+        // 23503 = the guide id does not exist
+        if (error.code === '23503') {
+            return res.status(404).json({ error: "Guide not found!" });
+        }
+        res.status(500).json({ error: error.message });
+    }
+});
+
+app.delete('/api/guides/:id/bookmark', auth, async (req, res) => {
+    try {
+        await pool.query(
+            'DELETE FROM bookmarked_guides WHERE user_id = $1 AND guide_id = $2',
+            [req.user.id, req.params.id]
+        );
+        res.status(200).json({ message: "Bookmark removed!" });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);
 });
